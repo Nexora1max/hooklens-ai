@@ -1,0 +1,183 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090b16">
+  <meta name="description" content="Analyze your video thumbnails, improve titles and create stronger hooks with HookLens AI.">
+
+  <title>HookLens AI — Create Thumbnails That Get Noticed</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <header class="navbar">
+    <a href="#" class="brand">
+      <span class="brand-icon">H</span>
+      <span>HookLens<span class="brand-ai"> AI</span></span>
+    </a>
+
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#analyzer">Analyzer</a>
+    </nav>
+
+    <a href="#analyzer" class="nav-button">Try Analyzer ↗</a>
+  </header>
+
+  <main>
+
+    <section class="hero">
+
+      <div class="announcement">
+        <span class="live-dot"></span>
+        YOUR CREATOR INTELLIGENCE TOOL
+      </div>
+
+      <h1>
+        Create Thumbnails<br>
+        That Get <span>Noticed.</span>
+      </h1>
+
+      <p class="hero-description">
+        Analyze your thumbnails, improve your titles and discover
+        stronger video hooks before you publish.
+      </p>
+
+      <div class="hero-actions">
+        <a href="#analyzer" class="primary-button">
+          Analyze My Thumbnail →
+        </a>
+        <a href="#features" class="secondary-button">
+          Explore Features
+        </a>
+      </div>
+
+      <div class="hero-note">
+        Built for YouTube creators and short-form video makers.
+      </div>
+
+    </section>
+
+    <section class="analyzer-section" id="analyzer">
+
+      <div class="section-heading">
+        <span class="eyebrow">AI ANALYSIS STUDIO</span>
+        <h2>Your Next Video Starts Here.</h2>
+        <p>Upload a thumbnail and enter your video title.</p>
+      </div>
+
+      <div class="analyzer-card">
+
+        <div class="upload-area" id="uploadArea">
+
+          <input
+            type="file"
+            id="thumbnailInput"
+            accept="image/png,image/jpeg,image/webp"
+            hidden
+          >
+
+          <div id="uploadPlaceholder">
+            <div class="upload-icon">↑</div>
+            <h3>Upload Your Thumbnail</h3>
+            <p>Click here to select your image</p>
+            <span>PNG, JPG or WEBP</span>
+          </div>
+
+          <img id="previewImage" alt="Thumbnail preview" hidden>
+
+          <button id="removeImage" class="remove-button" hidden>
+            Remove Image
+          </button>
+
+        </div>
+
+        <div class="input-group">
+          <label for="videoTitle">VIDEO TITLE</label>
+          <input
+            type="text"
+            id="videoTitle"
+            maxlength="200"
+            placeholder="Enter your video title..."
+          >
+        </div>
+
+        <button id="analyzeButton" class="analyze-button">
+          ✦ Analyze With AI
+        </button>
+
+        <p class="privacy-note">
+          Your creative idea deserves better analysis.
+        </p>
+
+        <div id="resultArea" class="result-area" hidden>
+          <h3>Analysis Results</h3>
+          <p id="resultMessage"></p>
+        </div>
+
+      </div>
+
+    </section>
+
+    <section class="features-section" id="features">
+
+      <div class="section-heading">
+        <span class="eyebrow">POWERFUL CREATOR TOOLS</span>
+        <h2>More Than Just a Score.</h2>
+        <p>Everything you need to improve your video packaging.</p>
+      </div>
+
+      <div class="feature-grid">
+
+        <article class="feature-card">
+          <div class="feature-icon">◉</div>
+          <h3>Thumbnail Analysis</h3>
+          <p>Evaluate visual clarity, composition, text readability and attention.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon">✦</div>
+          <h3>Click Potential Score</h3>
+          <p>Get an estimated score based on visual and title quality.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon">↗</div>
+          <h3>Title Improvements</h3>
+          <p>Discover alternative titles designed to communicate your idea clearly.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon">⚡</div>
+          <h3>Opening Hooks</h3>
+          <p>Generate engaging opening lines for your next video.</p>
+        </article>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <footer>
+    <a href="#" class="brand">
+      <span class="brand-icon">H</span>
+      <span>HookLens<span class="brand-ai"> AI</span></span>
+    </a>
+
+    <p>Make every first impression count.</p>
+    <span>© 2026 HookLens AI. All rights reserved.</span>
+  </footer>
+
+  <script src="app.js"></script>
+
+</body>
+</html>
