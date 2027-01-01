@@ -58,7 +58,7 @@ The packaging score is an AI editorial estimate. It is not a measured click-thro
 ## Project Status
 
 Under development.
-
+Deployment configuration updated.
 ## License
 
 All rights reserved.
