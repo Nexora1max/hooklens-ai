@@ -2,8 +2,8 @@
 "use strict";
 
 // ============================================
-// HOOKLENS AI — FRONTEND ENGINE V2
-// Thumbnail Preview + Gemini Diagnostics
+// HOOKLENS AI — FRONTEND ENGINE V4
+// MISCLICK RISK INTELLIGENCE
 // ============================================
 
 const uploadArea = document.getElementById("uploadArea");
@@ -164,14 +164,117 @@ function escapeHTML(value) {
   })[char]);
 }
 
+function safeText(value, fallback = "Not available") {
+  return typeof value === "string" && value.trim()
+    ? escapeHTML(value.trim())
+    : fallback;
+}
+
 function createList(items) {
-  if (!Array.isArray(items)) {
+  if (!Array.isArray(items) || items.length === 0) {
     return "<p>Not available</p>";
   }
 
   return `<ul>${items.map(item =>
-    `<li>${escapeHTML(item)}</li>`
+    `<li>${safeText(item)}</li>`
   ).join("")}</ul>`;
+}
+
+function createSection(title, content) {
+  return `
+    <section class="intelligence-section">
+      <h3>${escapeHTML(title)}</h3>
+      ${content}
+    </section>
+  `;
+}
+
+function createInfo(label, value) {
+  return `
+    <div class="intelligence-info">
+      <strong>${escapeHTML(label)}</strong>
+      <p>${safeText(value)}</p>
+    </div>
+  `;
+}
+
+// ============================================
+// ADVANCED INTELLIGENCE SECTIONS
+// ============================================
+
+function renderBlindInterpretation(data) {
+  if (!data) return "";
+
+  return createSection(
+    "01. Blind Interpretation",
+    `
+      ${createInfo("First Impression", data.firstImpression)}
+      ${createInfo("Main Message", data.mainMessage)}
+      <h4>Visible Clues</h4>
+      ${createList(data.visibleClues)}
+    `
+  );
+}
+
+function renderMisinterpretation(data) {
+  if (!data) return "";
+
+  const risk = ["Low", "Medium", "High"].includes(data.riskLevel)
+    ? data.riskLevel
+    : "Not available";
+
+  return createSection(
+    "02. Misinterpretation Risk",
+    `
+      <div class="risk-level">
+        <span>Estimated Risk Level</span>
+        <strong>${escapeHTML(risk)}</strong>
+      </div>
+      <h4>Possible Misunderstandings</h4>
+      ${createList(data.possibleMisunderstanding)}
+      ${createInfo("Why Confusion Could Happen", data.confusionReason)}
+    `
+  );
+}
+
+function renderCuriosity(data) {
+  if (!data) return "";
+
+  return createSection(
+    "03. Curiosity Preservation",
+    `
+      ${createInfo("Current Curiosity", data.currentCuriosity)}
+      <h4>What to Keep</h4>
+      ${createList(data.whatToKeep)}
+      ${createInfo("Recommended Change", data.recommendedChange)}
+    `
+  );
+}
+
+function renderFailure(data) {
+  if (!data) return "";
+
+  return createSection(
+    "04. Why This Could Fail",
+    `
+      ${createInfo("Main Risk", data.mainRisk)}
+      ${createInfo("Possible Viewer Expectation", data.viewerExpectation)}
+      ${createInfo("Possible Disappointment", data.possibleDisappointment)}
+    `
+  );
+}
+
+function renderPriorityFix(data) {
+  if (!data) return "";
+
+  return createSection(
+    "05. Your Priority Fix",
+    `
+      ${createInfo("Main Problem", data.problem)}
+      ${createInfo("Recommended Action", data.action)}
+      ${createInfo("Why It Matters", data.reason)}
+    `
+  );
 }
 
 // ============================================
@@ -189,6 +292,14 @@ function displayResults(analysis) {
     throw new Error("AI returned an invalid score.");
   }
 
+  const advancedResults = [
+    renderBlindInterpretation(analysis.blindInterpretation),
+    renderMisinterpretation(analysis.misinterpretation),
+    renderCuriosity(analysis.curiosityPreservation),
+    renderFailure(analysis.whyThisCouldFail),
+    renderPriorityFix(analysis.priorityFix)
+  ].join("");
+
   resultArea.style.display = "block";
 
   resultMessage.innerHTML = `
@@ -201,28 +312,45 @@ function displayResults(analysis) {
         <p>Estimated Packaging Score</p>
       </div>
 
-      <h3>${escapeHTML(analysis.verdict || "Analysis complete")}</h3>
+      <h3>${safeText(analysis.verdict, "Analysis complete")}</h3>
 
-      <p>${escapeHTML(analysis.summary || "")}</p>
+      <p>${safeText(analysis.summary)}</p>
 
-      <h3>Strengths</h3>
-      ${createList(analysis.strengths)}
+      ${createSection(
+        "Strengths",
+        createList(analysis.strengths)
+      )}
 
-      <h3>Areas to Improve</h3>
-      ${createList(analysis.weaknesses)}
+      ${createSection(
+        "Areas to Improve",
+        createList(analysis.weaknesses)
+      )}
 
-      <h3>Recommended Improvements</h3>
-      ${createList(analysis.improvements)}
+      ${createSection(
+        "Recommended Improvements",
+        createList(analysis.improvements)
+      )}
 
-      <h3>3 Better Video Titles</h3>
-      ${createList(analysis.betterTitles)}
+      ${createSection(
+        "3 Better Video Titles",
+        createList(analysis.betterTitles)
+      )}
 
-      <h3>3 Opening Hooks</h3>
-      ${createList(analysis.hooks)}
+      ${createSection(
+        "3 Opening Hooks",
+        createList(analysis.hooks)
+      )}
+
+      <div class="advanced-intelligence">
+        <h2>HookLens Intelligence</h2>
+        <p>Understand how your video packaging could be interpreted.</p>
+
+        ${advancedResults || "<p>Advanced analysis is unavailable.</p>"}
+      </div>
 
       <p class="score-note">
-        This is an AI editorial estimate, not a measured CTR
-        or guarantee of views.
+        This is an AI editorial estimate, not measured CTR,
+        verified viewer behavior or a guarantee of views.
       </p>
 
     </div>
@@ -261,7 +389,7 @@ async function analyzeThumbnail() {
 
   resultArea.style.display = "block";
   resultMessage.textContent =
-    "AI is analyzing your thumbnail and title...";
+    "HookLens AI is checking your thumbnail, viewer interpretation and misclick risks...";
 
   try {
     const image = await fileToBase64(selectedFile);
