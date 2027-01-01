@@ -2,12 +2,12 @@
 "use strict";
 
 // ============================================
-// HOOKLENS AI — GEMINI BACKEND V2
+// HOOKLENS AI — GEMINI BACKEND V3
 // Cloudflare Pages Functions
-// Diagnostic + Secure API Handling
+// Updated Model + Secure API Handling
 // ============================================
 
-const MODEL = "gemini-2.5-flash";
+const MODEL = "gemini-3.5-flash-lite";
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -261,8 +261,10 @@ Rules:
       !Array.isArray(analysis.strengths) ||
       !Array.isArray(analysis.weaknesses) ||
       !Array.isArray(analysis.improvements) ||
-      analysis.betterTitles?.length !== 3 ||
-      analysis.hooks?.length !== 3
+      !Array.isArray(analysis.betterTitles) ||
+      analysis.betterTitles.length !== 3 ||
+      !Array.isArray(analysis.hooks) ||
+      analysis.hooks.length !== 3
     ) {
       return json({
         success: false,
