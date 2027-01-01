@@ -1,4 +1,4 @@
-
+.
 # HookLens AI 🚀
 ### AI Thumbnail & Viral Hook Analyzer
 
