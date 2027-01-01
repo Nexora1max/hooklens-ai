@@ -2,8 +2,8 @@
 "use strict";
 
 // ============================================
-// HOOKLENS AI — FRONTEND ENGINE V1
-// Thumbnail Preview + Gemini AI Analysis
+// HOOKLENS AI — FRONTEND ENGINE V2
+// Thumbnail Preview + Gemini Diagnostics
 // ============================================
 
 const uploadArea = document.getElementById("uploadArea");
@@ -59,6 +59,11 @@ function showPreview(file) {
     }
   };
 
+  reader.onerror = function () {
+    selectedFile = null;
+    alert("Could not preview this image. Try another image.");
+  };
+
   reader.readAsDataURL(file);
 }
 
@@ -72,7 +77,8 @@ if (uploadArea && thumbnailInput) {
   uploadArea.addEventListener("click", function (event) {
     if (
       event.target === removeImage ||
-      event.target.closest("#removeImage")
+      (event.target.closest &&
+       event.target.closest("#removeImage"))
     ) return;
 
     thumbnailInput.click();
@@ -127,6 +133,12 @@ function fileToBase64(file) {
 
     reader.onload = () => {
       const result = reader.result;
+
+      if (typeof result !== "string" || !result.includes(",")) {
+        reject(new Error("Invalid image data."));
+        return;
+      }
+
       resolve(result.split(",")[1]);
     };
 
@@ -139,19 +151,11 @@ function fileToBase64(file) {
 }
 
 // ============================================
-// DISPLAY RESULTS
+// HTML SECURITY
 // ============================================
 
-function createList(items) {
-  if (!Array.isArray(items)) return "<p>Not available</p>";
-
-  return `<ul>${items.map(item =>
-    `<li>${escapeHTML(String(item))}</li>`
-  ).join("")}</ul>`;
-}
-
 function escapeHTML(value) {
-  return value.replace(/[&<>"']/g, char => ({
+  return String(value).replace(/[&<>"']/g, char => ({
     "&": "&amp;",
     "<": "&lt;",
     ">": "&gt;",
@@ -160,8 +164,30 @@ function escapeHTML(value) {
   })[char]);
 }
 
+function createList(items) {
+  if (!Array.isArray(items)) {
+    return "<p>Not available</p>";
+  }
+
+  return `<ul>${items.map(item =>
+    `<li>${escapeHTML(item)}</li>`
+  ).join("")}</ul>`;
+}
+
+// ============================================
+// DISPLAY RESULTS
+// ============================================
+
 function displayResults(analysis) {
+  if (!analysis || typeof analysis !== "object") {
+    throw new Error("AI returned invalid analysis data.");
+  }
+
   const score = Number(analysis.score);
+
+  if (!Number.isFinite(score) || score < 0 || score > 100) {
+    throw new Error("AI returned an invalid score.");
+  }
 
   resultArea.style.display = "block";
 
@@ -234,7 +260,8 @@ async function analyzeThumbnail() {
   analyzeButton.textContent = "Analyzing...";
 
   resultArea.style.display = "block";
-  resultMessage.textContent = "AI is analyzing your thumbnail and title...";
+  resultMessage.textContent =
+    "AI is analyzing your thumbnail and title...";
 
   try {
     const image = await fileToBase64(selectedFile);
@@ -251,12 +278,27 @@ async function analyzeThumbnail() {
       })
     });
 
-    const data = await response.json();
+    let data;
+
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error(
+        `Server returned an invalid response. HTTP ${response.status}`
+      );
+    }
 
     if (!response.ok || !data.success) {
-      throw new Error(
-        data.error || "Analysis failed. Please try again."
-      );
+      const details = [
+        data.error || "Analysis failed.",
+        data.code ? `Error code: ${data.code}` : "",
+        data.upstreamStatus
+          ? `Google status: ${data.upstreamStatus}`
+          : "",
+        data.diagnostic || ""
+      ].filter(Boolean).join("\n");
+
+      throw new Error(details);
     }
 
     displayResults(data.analysis);
@@ -270,6 +312,10 @@ async function analyzeThumbnail() {
     analyzeButton.textContent = "Analyze Thumbnail";
   }
 }
+
+// ============================================
+// BUTTON EVENT
+// ============================================
 
 if (analyzeButton) {
   analyzeButton.addEventListener("click", analyzeThumbnail);
