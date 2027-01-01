@@ -2,8 +2,9 @@
 "use strict";
 
 // ============================================
-// HOOKLENS AI — SECURE GEMINI BACKEND V1
+// HOOKLENS AI — GEMINI BACKEND V2
 // Cloudflare Pages Functions
+// Diagnostic + Secure API Handling
 // ============================================
 
 const MODEL = "gemini-2.5-flash";
@@ -19,31 +20,54 @@ const json = (data, status = 200) =>
 
 export async function onRequestPost({ request, env }) {
   try {
-    if (!env.GEMINI_API_KEY) {
+    // 1. Check API configuration
+    const apiKey = env.GEMINI_API_KEY;
+
+    if (!apiKey || typeof apiKey !== "string") {
       return json({
         success: false,
-        error: "AI service is not configured."
+        code: "MISSING_API_KEY",
+        error: "Gemini API key is not configured in Cloudflare."
       }, 503);
     }
 
-    const body = await request.json();
+    // 2. Read request
+    let body;
+
+    try {
+      body = await request.json();
+    } catch {
+      return json({
+        success: false,
+        code: "INVALID_JSON",
+        error: "Invalid request format."
+      }, 400);
+    }
 
     const { image, mimeType, title } = body || {};
 
-    if (!image || !mimeType || !title) {
+    if (
+      typeof image !== "string" ||
+      !mimeType ||
+      typeof title !== "string" ||
+      !title.trim()
+    ) {
       return json({
         success: false,
+        code: "MISSING_INPUT",
         error: "Thumbnail and video title are required."
       }, 400);
     }
 
-    if (typeof title !== "string" || title.length > 200) {
+    if (title.length > 200) {
       return json({
         success: false,
+        code: "TITLE_TOO_LONG",
         error: "Title must be under 200 characters."
       }, 400);
     }
 
+    // 3. Validate image
     const allowedTypes = [
       "image/jpeg",
       "image/png",
@@ -53,43 +77,40 @@ export async function onRequestPost({ request, env }) {
     if (!allowedTypes.includes(mimeType)) {
       return json({
         success: false,
-        error: "Unsupported image format."
+        code: "INVALID_IMAGE_TYPE",
+        error: "Please upload JPG, PNG or WEBP."
       }, 400);
     }
 
     if (
-      typeof image !== "string" ||
       image.length > 7 * 1024 * 1024 ||
+      image.length === 0 ||
       !/^[A-Za-z0-9+/]+={0,2}$/.test(image)
     ) {
       return json({
         success: false,
-        error: "Invalid or oversized image."
+        code: "INVALID_IMAGE_DATA",
+        error: "Image data is invalid or too large."
       }, 400);
     }
 
+    // 4. Prepare analysis prompt
     const prompt = `
 You are HookLens AI, a professional video packaging analyst.
 
 Analyze the uploaded thumbnail and video title.
 
 VIDEO TITLE:
-${title}
+${title.trim()}
 
-Return valid JSON only with this exact structure:
+Return valid JSON only using this structure:
 
 {
   "score": 75,
   "verdict": "Good potential",
   "summary": "Short analysis",
-  "strengths": [
-    "Strength one",
-    "Strength two"
-  ],
-  "weaknesses": [
-    "Weakness one",
-    "Weakness two"
-  ],
+  "strengths": ["Strength one", "Strength two"],
+  "weaknesses": ["Weakness one", "Weakness two"],
   "improvements": [
     "Improvement one",
     "Improvement two",
@@ -101,30 +122,35 @@ Return valid JSON only with this exact structure:
     "Title three"
   ],
   "hooks": [
-    "Opening hook one",
-    "Opening hook two",
-    "Opening hook three"
+    "Hook one",
+    "Hook two",
+    "Hook three"
   ]
 }
 
 Rules:
 - Score must be an integer from 0 to 100.
-- Score is an editorial estimate, NOT a measured CTR prediction.
-- Never guarantee views, clicks or viral success.
-- Analyze mobile readability, contrast, composition,
-  clarity, visual hierarchy and title-thumbnail alignment.
+- This is an editorial estimate, not a CTR prediction.
+- Never guarantee views or viral success.
+- Analyze clarity, contrast, composition,
+  mobile readability and title-thumbnail alignment.
 - Be specific and constructive.
-- Provide exactly 3 better titles and 3 hooks.
-- Do not invent details that are not visible.
+- Exactly 3 better titles and 3 hooks.
+- Never invent details that are not visible.
 `;
 
-    const apiResponse = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
-      {
+    // 5. Call Gemini
+    const apiUrl =
+      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+
+    let apiResponse;
+
+    try {
+      apiResponse = await fetch(apiUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-goog-api-key": env.GEMINI_API_KEY
+          "x-goog-api-key": apiKey.trim()
         },
         body: JSON.stringify({
           contents: [{
@@ -144,61 +170,111 @@ Rules:
             responseMimeType: "application/json"
           }
         })
-      }
-    );
-
-    const result = await apiResponse.json();
-
-    if (!apiResponse.ok) {
-      console.error("Gemini API error:", result.error?.status);
+      });
+    } catch (error) {
+      console.error("Gemini network error:", error.message);
 
       return json({
         success: false,
-        error: "AI analysis failed. Please try again."
+        code: "GEMINI_NETWORK_ERROR",
+        error: "Could not connect to Gemini API."
       }, 502);
     }
 
-    const output =
-      result.candidates?.[0]?.content?.parts
-        ?.map(part => part.text || "")
-        .join("")
-        .trim();
+    // 6. Read Gemini response
+    let result;
+
+    try {
+      result = await apiResponse.json();
+    } catch {
+      return json({
+        success: false,
+        code: "INVALID_GEMINI_RESPONSE",
+        error: "Gemini returned an unreadable response.",
+        upstreamStatus: apiResponse.status
+      }, 502);
+    }
+
+    // 7. Diagnose Google API errors
+    if (!apiResponse.ok) {
+      const googleMessage =
+        result.error?.message || "Unknown Google API error";
+
+      console.error("Gemini API diagnostic:", {
+        status: apiResponse.status,
+        statusText: apiResponse.statusText,
+        message: googleMessage
+      });
+
+      return json({
+        success: false,
+        code: "GEMINI_API_ERROR",
+        error: "Gemini API rejected the request.",
+        upstreamStatus: apiResponse.status,
+        diagnostic: googleMessage.slice(0, 500)
+      }, 502);
+    }
+
+    // 8. Extract AI response
+    const candidate = result.candidates?.[0];
+
+    const output = candidate?.content?.parts
+      ?.map(part => part.text || "")
+      .join("")
+      .trim();
 
     if (!output) {
+      console.error("Gemini empty response:", {
+        finishReason: candidate?.finishReason || "UNKNOWN"
+      });
+
       return json({
         success: false,
-        error: "AI returned an empty response."
+        code: "EMPTY_AI_RESPONSE",
+        error: "Gemini returned no analysis.",
+        finishReason: candidate?.finishReason || "UNKNOWN"
       }, 502);
     }
 
+    // 9. Parse JSON
     let analysis;
 
     try {
       analysis = JSON.parse(output);
     } catch {
+      console.error("Gemini returned invalid JSON.");
+
       return json({
         success: false,
-        error: "Could not read AI analysis. Please retry."
+        code: "INVALID_AI_JSON",
+        error: "Gemini returned an invalid analysis format."
       }, 502);
     }
 
+    // 10. Validate AI output
     if (
       !Number.isInteger(analysis.score) ||
       analysis.score < 0 ||
       analysis.score > 100 ||
-      !Array.isArray(analysis.betterTitles) ||
-      analysis.betterTitles.length !== 3 ||
-      !Array.isArray(analysis.hooks) ||
-      analysis.hooks.length !== 3
+      typeof analysis.verdict !== "string" ||
+      typeof analysis.summary !== "string" ||
+      !Array.isArray(analysis.strengths) ||
+      !Array.isArray(analysis.weaknesses) ||
+      !Array.isArray(analysis.improvements) ||
+      analysis.betterTitles?.length !== 3 ||
+      analysis.hooks?.length !== 3
     ) {
       return json({
         success: false,
-        error: "AI returned an invalid analysis."
+        code: "INVALID_ANALYSIS",
+        error: "AI returned incomplete analysis."
       }, 502);
     }
 
+    // 11. Success
     return json({
       success: true,
+      model: MODEL,
       analysis
     });
 
@@ -207,7 +283,8 @@ Rules:
 
     return json({
       success: false,
-      error: "Something went wrong. Please try again."
+      code: "BACKEND_ERROR",
+      error: "An unexpected backend error occurred."
     }, 500);
   }
 }
